@@ -318,12 +318,12 @@ function chipHtml(pct){
 /* ---------- PANEL ---------- */
 const WM='https://commons.wikimedia.org/wiki/Special:FilePath/';
 const LENS_IMG={
- tl:[WM+'100_T%C3%BCrk_Liras%C4%B1_front.jpg?width=160',WM+'20_T%C3%BCrk_Liras%C4%B1_front.jpg?width=160'],
+ tl:[WM+'20_T%C3%BCrk_Liras%C4%B1_front.jpg?width=160'],
  usd:[WM+'Obverse_of_the_series_2009_%24100_Federal_Reserve_Note.jpg?width=160'],
  gold:[WM+'Gold_bullion_bars.jpg?width=160']};
 function lensImgErr(el,k){ const alt=el.dataset.alt; if(alt){ el.dataset.alt=''; el.src=alt; } else { el.outerHTML=LENS_ICONS[k]; } }
 const LENS_ICONS={
-tl:'<svg width="40" height="25" viewBox="0 0 40 25"><rect x="0.5" y="0.5" width="39" height="24" rx="3.5" fill="#A8434B" stroke="#CE858B"/><rect x="3" y="3" width="34" height="19" rx="2" fill="none" stroke="#C06A71" stroke-width="1"/><circle cx="28" cy="12.5" r="7.2" fill="#B95A62"/><ellipse cx="28" cy="10.8" rx="2.7" ry="3.1" fill="#EFC6C9"/><path d="M24.2 18.6c1-2.8 6.6-2.8 7.6 0z" fill="#EFC6C9"/><text x="11" y="17.5" font-size="12" font-weight="700" fill="#F7E6E7" text-anchor="middle" font-family="Space Grotesk,system-ui">₺</text></svg>',
+tl:'<svg width="40" height="26" viewBox="0 0 40 26"><rect x="0.5" y="0.5" width="39" height="25" rx="4" fill="#8E1F28" stroke="#C4525B"/><rect x="3" y="3" width="34" height="20" rx="2.5" fill="none" stroke="#A5424B"/><circle cx="20" cy="13" r="8.6" fill="#A93540"/><text x="20" y="17.8" font-size="13.5" font-weight="700" fill="#F7E9EA" text-anchor="middle" font-family="Space Grotesk,system-ui">₺</text></svg>',
 usd:'<svg width="40" height="25" viewBox="0 0 40 25"><rect x="0.5" y="0.5" width="39" height="24" rx="3.5" fill="#2F6B4F" stroke="#79B294"/><rect x="3" y="3" width="34" height="19" rx="2" fill="none" stroke="#4E8A6C" stroke-width="1"/><circle cx="20" cy="12.5" r="7.4" fill="#3B7E5E"/><text x="20" y="15.8" font-size="8.5" font-weight="700" fill="#E2F4E9" text-anchor="middle" font-family="IBM Plex Mono,monospace">100</text><text x="7" y="9" font-size="6" fill="#BFE3CE" text-anchor="middle" font-family="IBM Plex Mono,monospace">$</text><text x="33" y="20" font-size="6" fill="#BFE3CE" text-anchor="middle" font-family="IBM Plex Mono,monospace">$</text></svg>',
 gold:'<svg width="40" height="25" viewBox="0 0 40 25"><path d="M6 21 L9.4 13.5 H18 L21.4 21 Z" fill="#D9A425" stroke="#8F6A12" stroke-width="1"/><path d="M19.6 21 L23 13.5 H31.6 L35 21 Z" fill="#E3B23A" stroke="#8F6A12" stroke-width="1"/><path d="M13 12 L16.4 4.8 H25 L28.4 12 Z" fill="#F0C452" stroke="#8F6A12" stroke-width="1"/><path d="M17.4 7.2 h6.4" stroke="#FBE49A" stroke-width="1.4" stroke-linecap="round"/></svg>'};
 function renderPanel(){
@@ -674,7 +674,26 @@ function pieSvg(items,w){ w=w||230;
 function ensureCatAlloc(){ if(!settings.catAlloc) settings.catAlloc={};
   settings.categories.forEach(c=>{ if(!settings.catAlloc[c.key]) settings.catAlloc[c.key]={tl:100}; }); }
 function typeValue(e,tk){ return settings.categories.reduce((s,c)=> s+(Number(e.values[c.key])||0)*(((settings.catAlloc||{})[c.key]||{})[tk]||0)/100,0); }
-async function setCatAlloc(ck,tk,v){ ensureCatAlloc(); settings.catAlloc[ck][tk]=parseRate(v)||0; await sset(KEY_S,settings); }
+async function setCatAllocAmt(ck,tk,inp){
+  const s=entriesWithValuesSorted(); if(!s.length) return; const cur=s[s.length-1];
+  const catVal=Number(cur.values[ck])||0; if(catVal<=0) return;
+  ensureCatAlloc();
+  inp.dataset.touched='1';
+  const amtRaw=inp.value.trim();
+  settings.catAlloc[ck][tk]= amtRaw===''?0:(parseNum(amtRaw)/catVal*100);
+  const box=inp.closest('.pctgrid');
+  if(box){
+    const inputs=[...box.querySelectorAll('input')];
+    const bal=inputs.find(i=>i!==inp&&i.dataset.touched!=='1');
+    if(bal){
+      let others=0; inputs.forEach(i=>{ if(i!==bal) others+=parseNum(i.value); });
+      const rem=Math.max(0,catVal-others);
+      bal.value=rem>0?Math.round(rem):'';
+      settings.catAlloc[ck][bal.dataset.tk]=rem/catVal*100;
+    }
+  }
+  await sset(KEY_S,settings);
+}
 function renderAlloc(){
   const s=entriesWithValuesSorted();
   if(s.length===0) return '<div class="card empty">Kategori değerli kayıt yok.<br>Yeni Kayıt eklerken kategori değerlerini girin; dağılım oradan otomatik hesaplanır.</div>';
@@ -702,16 +721,18 @@ function renderAlloc(){
     const pv=types.reduce((a,tp)=>a+typeValue(c,tp.key),0); return '<td class="n">'+pc(pv>0?(tot/pv-1)*100:null)+'</td>'; }).join('');
   const totRow='<tr style="border-top:2px solid var(--border2)"><td><b>Toplam</b></td><td class="n"><b>'+fmtTL(tot)+'</b></td><td class="n">%100</td>'+totCells+'</tr>';
   const editor=settings.categories.map(cat=>{
-    const val=Number(cur.values[cat.key])||0;
+    const catVal=Number(cur.values[cat.key])||0;
     const al=settings.catAlloc[cat.key]||{};
-    let sum=0; types.forEach(tp=>{sum+=Number(al[tp.key])||0;});
-    const ok=Math.abs(sum-100)<0.01;
-    const cells=types.map(tp=>'<div><label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px">'+tp.label+' %</label>'+
-      '<input class="num" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:16px;padding:8px 9px;border-radius:8px" inputmode="decimal" value="'+(al[tp.key]!=null?al[tp.key]:'')+'" oninput="setCatAlloc(&quot;'+cat.key+'&quot;,&quot;'+tp.key+'&quot;,this.value)" onchange="render()"></div>').join('');
+    let sumAmt=0; types.forEach(tp=>{ sumAmt+=(Number(al[tp.key])||0)/100*catVal; });
+    const ok=Math.abs(sumAmt-catVal)<=1;
+    const cells=types.map(tp=>{
+      const pct=Number(al[tp.key])||0; const amt=pct/100*catVal;
+      return '<div><label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px">'+tp.label+' <span class="num" style="color:var(--faint)">%'+trNum(pct,0)+'</span></label>'+
+      '<input class="num" data-tk="'+tp.key+'" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:16px;padding:8px 9px;border-radius:8px" inputmode="decimal" placeholder="₺" value="'+(pct>0?Math.round(amt):'')+'"'+(catVal<=0?' disabled':'')+' oninput="setCatAllocAmt(&quot;'+cat.key+'&quot;,&quot;'+tp.key+'&quot;,this)" onchange="render()"></div>'; }).join('');
     return '<div style="border:1px solid var(--border);border-radius:11px;padding:12px;margin-bottom:10px;background:var(--surface2)">'+
       '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;gap:8px">'+
         '<span style="font-size:13.5px;font-weight:500">'+cat.label+'</span>'+
-        '<span class="num" style="font-size:12px;color:var(--muted)">'+fmtTL(val)+' · <span style="color:'+(ok?'var(--pos)':'var(--neg)')+'">Σ%'+trNum(sum,0)+'</span></span></div>'+
+        '<span class="num" style="font-size:12px;color:'+(ok?'var(--muted)':'var(--neg)')+'">Σ '+fmtTL(sumAmt)+' / '+fmtTL(catVal)+'</span></div>'+
       '<div class="pctgrid">'+cells+'</div></div>';
   }).join('');
   return '<div class="card" style="margin-bottom:12px">'+
@@ -720,9 +741,9 @@ function renderAlloc(){
         '<div>'+pieSvg(items,210)+'</div><div style="flex:1;min-width:190px">'+legend+'</div></div></div>'+
     '<div class="card" style="margin-bottom:12px"><div class="eyebrow" style="margin-bottom:12px">Değişim</div>'+
       '<div class="scroll"><table style="min-width:560px">'+thead+'<tbody>'+rows+totRow+'</tbody></table></div>'+
-      (Math.abs(tot-grand)>1?'<p class="note">Not: Bazı kategorilerde yüzde toplamı %100 değil; dağılım toplamı ('+fmtTL(tot)+') portföy toplamından ('+fmtTL(grand)+') sapıyor. Aşağıdaki yüzdeleri %100 olacak şekilde düzenleyin.</p>':'')+'</div>'+
-    '<div class="card"><div class="eyebrow" style="margin-bottom:6px">Kategori → tür yüzdeleri</div>'+
-      '<p style="font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.5">Her kategorinin yüzde kaçının hangi türde (TL, döviz, emtia...) olduğunu girin; toplamı %100 olmalı. Dağılım, haftalık kayıtlarınızdan otomatik hesaplanır — ayrıca kayıt girmeniz gerekmez. Yeni tür eklemek için: Ayarlar → Dağılım türleri.</p>'+editor+'</div>';
+      (Math.abs(tot-grand)>1?'<p class="note">Not: Dağılım toplamı ('+fmtTL(tot)+') portföy toplamından ('+fmtTL(grand)+') farklı — aşağıda Σ satırı kırmızı olan kategorilerin tutarlarını tamamlayın.</p>':'')+'</div>'+
+    '<div class="card"><div class="eyebrow" style="margin-bottom:6px">Kategori → tür tutarları</div>'+
+      '<p style="font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.5">Her kategorideki paranın ne kadarının TL, döviz, emtia... olduğunu ₺ olarak girin — yüzdeleri ben hesaplarım. İpucu: sadece döviz ve emtia tutarlarını girmeniz yeterli — dokunmadığınız alan (genelde TL) kalan tutarı anında kendisi alır. Girdiğiniz oranlar sonraki haftalara da uygulanır. Yeni tür: Ayarlar → Dağılım türleri.</p>'+editor+'</div>';
 }
 let allocEditId=null;
 function openAlloc(id,draft){
