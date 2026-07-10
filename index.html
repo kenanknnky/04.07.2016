@@ -322,7 +322,7 @@ function chipHtml(pct){
 /* ---------- PANEL ---------- */
 const WM='https://commons.wikimedia.org/wiki/Special:FilePath/';
 const LENS_IMG={
- tl:[WM+'20_T%C3%BCrk_Liras%C4%B1_front.jpg?width=160'],
+ tl:[WM+'100_T%C3%BCrk_Liras%C4%B1_front.jpg?width=160',WM+'20_T%C3%BCrk_Liras%C4%B1_front.jpg?width=160'],
  usd:[WM+'Obverse_of_the_series_2009_%24100_Federal_Reserve_Note.jpg?width=160'],
  gold:[WM+'Gold_bullion_bars.jpg?width=160']};
 function lensImgErr(el,k){ const alt=el.dataset.alt; if(alt){ el.dataset.alt=''; el.src=alt; } else { el.outerHTML=LENS_ICONS[k]; } }
