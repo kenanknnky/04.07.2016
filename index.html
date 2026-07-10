@@ -62,6 +62,8 @@ nav.tabs button:hover:not(.on){color:var(--text)}
 .chip .since{color:var(--muted);font-family:var(--sans);font-weight:400;margin-left:2px}
 
 .seg{display:flex;gap:3px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:3px;overflow-x:auto}
+#periodseg{flex-wrap:wrap}
+#periodseg button{flex:1 1 23%;min-width:0}
 .seg button{flex:1;min-width:64px;background:transparent;border:none;color:var(--muted);font-family:var(--sans);
   font-size:12.5px;font-weight:500;padding:7px 6px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:.12s}
 .seg button.on{background:var(--gold);color:#1a1303;font-weight:600}
@@ -288,7 +290,9 @@ const PERIODS=[
   {key:'3a',label:'3 Aylık',days:91},
   {key:'6a',label:'6 Aylık',days:182},
   {key:'1y',label:'1 Yıllık',days:365},
+  {key:'2y',label:'2 Yıllık',days:730},
   {key:'3y',label:'3 Yıllık',days:1095},
+  {key:'5y',label:'5 Yıllık',days:1825},
 ];
 function compareEntry(p){
   const s=sorted(); if(s.length<2) return null;
@@ -307,7 +311,7 @@ function deltaFor(lens,p){
   if(!cmp) return {na:true};
   const cv=metric(cur,lens), pv=metric(cmp,lens);
   if(!pv) return {na:true};
-  return {pct:(cv/pv-1)*100, from:cmp.date};
+  return {pct:(cv/pv-1)*100, abs:cv-pv, from:cmp.date};
 }
 function chipHtml(pct){
   if(pct==null||isNaN(pct)) return '<span class="chip flat">–</span>';
@@ -341,11 +345,16 @@ function renderPanel(){
   const lensCards=lensCfg.map(l=>{
     const d=deltaFor(l.k,cp);
     const chip=d&&!d.na?chipHtml(d.pct):'<span class="chip flat">veri yok</span>';
+    let amt='';
+    if(d&&!d.na&&d.abs!=null&&!isNaN(d.abs)){
+      const up=d.abs>=0;
+      amt=' <span class="num" style="color:'+(Math.abs(d.abs)<0.5?'var(--muted)':(up?'var(--pos)':'var(--neg)'))+'">'+(up?'+':'−')+fmtFor[l.k](Math.abs(d.abs))+'</span>';
+    }
     return '<div class="card lens '+l.cls+'"><div class="bar"></div>'+
       '<div class="lico"><img src="'+LENS_IMG[l.k][0]+'" data-alt="'+(LENS_IMG[l.k][1]||'')+'" alt="" loading="lazy" onerror="lensImgErr(this,&quot;'+l.k+'&quot;)"></div>'+
       '<div class="lab"><span class="dot"></span>'+l.lab+'</div>'+
       '<div class="val num">'+fmtFor[l.k](l.val)+'</div>'+
-      '<div class="sub">'+cp.label+': '+chip+(l.sub?' · '+l.sub:'')+'</div></div>';
+      '<div class="sub">'+cp.label+': '+chip+amt+(l.sub?' · '+l.sub:'')+'</div></div>';
   }).join('');
 
   const sinceVal=settings.startValue?((t/settings.startValue-1)*100):null;
@@ -472,7 +481,7 @@ function renderPanel(){
   '<div class="card hero">'+
     '<div class="asof">'+fmtDate(cur.date)+' itibarıyla toplam servet</div>'+
     '<div class="big num">'+fmtTL(t)+'</div>'+
-    (wk&&!wk.na?'<span class="chip '+(wk.pct>=0?'pos':'neg')+'">'+(wk.pct>=0?'▲':'▼')+' '+fmtPct(wk.pct)+'<span class="since">son haftaya göre</span></span>':'')+
+    (wk&&!wk.na?'<span class="chip '+(wk.pct>=0?'pos':'neg')+'">'+(wk.pct>=0?'▲':'▼')+' '+fmtPct(wk.pct)+' · '+(wk.abs>=0?'+':'−')+fmtTL(Math.abs(wk.abs))+'<span class="since">son haftaya göre</span></span>':'')+
   '</div>'+
   '<div class="seg" id="periodseg" style="margin-bottom:12px">'+
     PERIODS.map(p=>'<button data-p="'+p.key+'" class="'+(p.key===period?'on':'')+'">'+p.label+'</button>').join('')+
